@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
+body{background:#f6f8fd;padding:14px 14px 40px;max-width:720px;margin:auto}
+h2{margin:16px 0 8px}
+.c{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 8px #0002}
+input,select{width:100%;padding:11px;border:1px solid #d5d9e2;border-radius:10px;margin:4px 0;font-size:15px}
+button{background:#d71920;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;margin:4px 4px 0 0}
+button.g{background:#6b7280}.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{background:#eceff6;color:#111}.tabs button.on{background:#d71920;color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}small{color:#6b7280}
+</style></head><body>
+<div id="app"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyCUOHKfHy35G4M3pUxWHerEWxPQ-zYvyg8",authDomain:"naya-india-esportsa.firebaseapp.com",projectId:"naya-india-esportsa",storageBucket:"naya-india-esportsa.firebasestorage.app",messagingSenderId:"541751208129",appId:"1:541751208129:web:973af506812cfe23d14c40"});
+const auth=firebase.auth(),db=firebase.firestore(),$=s=>document.querySelector(s),inc=firebase.firestore.FieldValue.increment;
+let ok=false,tab='create',M=[],R=[],found=null;
+const MODES=['Full Map','Clash Squad 1v1','Lone Wolf','CS 4 vs 4','CS 2 vs 2','LW 2 vs 2'];
+auth.onAuthStateChanged(async u=>{
+  ok=false;if(u){try{ok=(await db.doc('admins/'+u.uid).get()).exists}catch(e){}}
+  if(ok){db.collection('matches').onSnapshot(s=>{M=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.time-a.time);draw()});
+    db.collection('requests').where('status','==','pending').onSnapshot(s=>{R=s.docs.map(d=>({id:d.id,...d.data()}));draw()})}
+  draw();
+});
+const V=id=>$('#'+id).value;
+function draw(){
+  const A=$('#app');
+  if(!ok){A.innerHTML=`<h2>Admin login</h2><div class="c"><input id="e" placeholder="Email"><input id="p" type="password" placeholder="Password"><button onclick="auth.signInWithEmailAndPassword(V('e'),V('p')).catch(x=>alert(x.message))">Log in</button>
+    ${auth.currentUser?'<p><small>This account is not an admin. Add its UID to the admins collection.</small></p>':''}</div>`;return}
+  let h=`<h2>Admin</h2><div class="tabs">${['create','matches','requests','users'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';draw()">${t}${t=='requests'?' ('+R.length+')':''}</button>`).join('')}<button class="g" onclick="auth.signOut()">Log out</button></div>`;
+  if(tab=='create')h+=`<div class="c"><select id="mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select>
+   <input id="title" placeholder="Title (e.g. BR PER KILL)"><input id="no" placeholder="Match number"><input id="time" type="datetime-local">
+   <div class="two"><input id="prize" type="number" placeholder="Prize pool"><input id="perKill" type="number" placeholder="Per kill"><input id="fee" type="number" placeholder="Entry fee"><input id="max" type="number" placeholder="Max players"></div>
+   <div class="two"><input id="type" placeholder="Type (Solo/Duo/Squad)"><input id="version" placeholder="Version (TPP/FPP)"></div><input id="map" placeholder="Map (Bermuda)">
+   <button onclick="create()">Create match</button></div>`;
+  if(tab=='matches')h+=M.map(m=>`<div class="c"><b>${m.title} #${m.no}</b> <small>${m.mode} · ${new Date(m.time).toLocaleString()} · ${m.joined}/${m.max}</small><br>
+   <select onchange="db.doc('matches/${m.id}').update({status:this.value})">${['upcoming','live','result'].map(s=>`<option ${s==m.status?'selected':''}>${s}</option>`).join('')}</select>
+   <div class="two"><input id="ri${m.id}" placeholder="Room ID"><input id="rp${m.id}" placeholder="Room password"></div>
+   <button onclick="setRoom('${m.id}')">Save room</button><button class="g" onclick="players('${m.id}')">Players</button>
+   <button class="g" onclick="winner('${m.id}')">Winner note</button><button class="g" onclick="confirm('Delete?')&&db.doc('matches/${m.id}').delete()">Delete</button></div>`).join('');
+  if(tab=='requests')h+=R.map(r=>`<div class="c"><b>${r.type} 🪙${r.amount}</b><br><small>${r.email}<br>${r.note}</small><br>
+   <button onclick="act('${r.id}',true)">Approve</button><button class="g" onclick="act('${r.id}',false)">Reject</button></div>`).join('')||'<p>No pending requests.</p>';
+  if(tab=='users')h+=`<div class="c"><input id="se" placeholder="User email"><button onclick="find()">Search</button>
+   ${found?`<p><b>${found.name}</b> · 🪙${found.coins}</p><input id="amt" type="number" placeholder="Coins (use minus to deduct)"><button onclick="addc()">Update coins</button>`:''}</div>`;
+  A.innerHTML=h;
+}
+async function create(){
+  const g=id=>V(id).trim();if(!g('title')||!g('time'))return alert('Title and time required');
+  await db.collection('matches').add({mode:g('mode'),title:g('title'),no:g('no'),time:new Date(V('time')).getTime(),prize:+V('prize'),perKill:+V('perKill'),fee:+V('fee'),max:+V('max')||48,type:g('type'),version:g('version'),map:g('map'),joined:0,status:'upcoming'});
+  alert('Created');tab='matches';draw();
+}
+async function setRoom(id){await db.doc(`matches/${id}/secret/room`).set({roomId:V('ri'+id),pass:V('rp'+id)});alert('Saved')}
+async function players(id){const s=await db.collection(`matches/${id}/players`).get();alert(s.docs.map(d=>d.data().ign+' ('+d.data().name+')').join('\n')||'No players')}
+async function winner(id){const w=prompt('Winner / result note');if(w!=null)db.doc('matches/'+id).update({winner:w})}
+async function act(id,yes){
+  const r=R.find(x=>x.id==id),b=db.batch();
+  if(yes){
+    if(r.type=='withdraw'){const u=await db.doc('users/'+r.uid).get();if(u.data().coins<r.amount)return alert('User has too few coins')}
+    b.update(db.doc('users/'+r.uid),{coins:inc(r.type=='deposit'?r.amount:-r.amount)})}
+  b.update(db.doc('requests/'+id),{status:yes?'approved':'rejected'});await b.commit();
+}
+async function find(){
+  const s=await db.collection('users').where('email','==',V('se').trim()).get();
+  found=s.empty?null:{id:s.docs[0].id,...s.docs[0].data()};if(!found)alert('Not found');draw();
+}
+async function addc(){await db.doc('users/'+found.id).update({coins:inc(+V('amt'))});found.coins+=+V('amt');alert('Updated');draw()}
+</script></body></html>
