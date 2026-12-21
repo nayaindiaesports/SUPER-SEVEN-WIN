@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAYA ADMIN</title>
+<style>
+:root{--c:#00e5ff;--bg:#070b16;--p:#0f1830;--t:#e8f1ff;--m:#8aa0c0}
+*{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--t);display:flex;min-height:100vh}
+aside{width:210px;background:#0a1226;border-right:1px solid #00e5ff33;padding:14px;flex-shrink:0}
+aside b{color:var(--c);display:block;margin-bottom:12px;letter-spacing:1px}
+aside a{display:block;padding:9px 10px;border-radius:8px;color:var(--m);cursor:pointer}aside a.on{background:var(--c);color:#001018;font-weight:700}
+#main{flex:1;padding:14px;min-width:0}
+#tg{display:none;position:fixed;top:8px;right:8px;z-index:9}
+.card{background:var(--p);border:1px solid #00e5ff22;border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+button{background:var(--c);color:#001018;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;margin:2px 2px 2px 0}button.g{background:#1b2a4a;color:var(--t)}
+input,select,textarea{width:100%;padding:10px;background:#0a1226;color:var(--t);border:1px solid #1e3358;border-radius:10px;margin:4px 0;font-size:15px}
+.m{color:var(--m);font-size:13px}.big{font-size:22px;color:var(--c);font-weight:800}h2{color:var(--c);margin:6px 0 12px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;border-bottom:1px solid #1e3358;text-align:left}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:8;transform:translateX(-100%);transition:.2s}aside.open{transform:none}#tg{display:block}#main{padding-top:48px}}
+</style></head><body>
+<button id="tg" onclick="document.querySelector('aside').classList.toggle('open')">☰</button>
+<aside id="side"></aside><div id="main"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyCUOHKfHy35G4M3pUxWHerEWxPQ-zYvyg8",authDomain:"naya-india-esportsa.firebaseapp.com",projectId:"naya-india-esportsa",storageBucket:"naya-india-esportsa.firebasestorage.app",messagingSenderId:"541751208129",appId:"1:541751208129:web:973af506812cfe23d14c40"});
+const auth=firebase.auth(),db=firebase.firestore(),inc=firebase.firestore.FieldValue.increment,col=n=>db.collection(n),$=s=>document.querySelector(s);
+const g=id=>$('#'+id).value,H=h=>$('#main').innerHTML=h,E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const when=ms=>ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'-';
+const log=a=>col('logs').add({a,by:auth.currentUser.email,at:Date.now()});
+const PERM={super:null,tour:['dash','games','tourn','regs','results'],fin:['dash','users','money'],sup:['dash','tix','bcast'],content:['dash','news','site']};
+const NAMES={dash:'Dashboard',users:'Users',games:'Games',tourn:'Tournaments & Rooms',regs:'Registrations',money:'Payments & Coins',results:'Results & Prizes',news:'News',bcast:'Broadcast',tix:'Support',site:'Settings',roles:'Admin Roles',logs:'Activity Log'};
+let role=null,tab='dash',RID,RR=[];const X={};
+const show=async()=>{$('#side').classList.remove('open');drawSide();H('<p class="m">Loading...</p>');try{await X[tab]()}catch(e){H('<div class="card">Error: '+E(e.message)+'</div>')}};
+const drawSide=()=>{const ok=Object.keys(NAMES).filter(k=>PERM[role]===null?true:PERM[role]&&PERM[role].includes(k));$('#side').innerHTML=`<b>NAYA ADMIN</b>${ok.map(k=>`<a class="${k==tab?'on':''}" onclick="tab='${k}';show()">${NAMES[k]}</a>`).join('')}<a onclick="auth.signOut()">Logout</a>`};
+auth.onAuthStateChanged(async u=>{role=null;if(u){try{const s=await db.doc('admins/'+u.uid).get();if(s.exists)role=s.data().role||'super'}catch(e){}}
+ if(role){log('Admin login');show()}else{$('#side').innerHTML='';H(`<div class="card" style="max-width:360px;margin:60px auto"><h2>NAYA ADMIN</h2><input id="e" placeholder="Email"><input id="p" type="password" placeholder="Password"><button onclick="auth.signInWithEmailAndPassword(g('e'),g('p')).catch(x=>alert(x.message))">Login</button><button class="g" onclick="auth.sendPasswordResetEmail(g('e')).then(()=>alert('Reset link sent'))">Forgot password</button>${u?'<p class="m">This account is not an admin.</p>':''}</div>`)}});
+const stat=(l,v)=>`<div class="card">${l}<div class="big">${v}</div></div>`;
+X.dash=async()=>{const[u,t,x,tm]=await Promise.all([col('users').get(),col('tournaments').get(),col('txns').get(),col('teams').get()]);
+ const us=u.docs.map(d=>d.data()),ts=t.docs.map(d=>d.data()),xs=x.docs.map(d=>d.data()),S=(f,st)=>xs.filter(a=>a.type==f&&(!st||a.status==st)).reduce((a,b)=>a+Math.abs(b.amount),0),N=s=>ts.filter(a=>a.status==s).length,P=ty=>xs.filter(a=>a.type==ty&&a.status=='pending').length;
+ const entry=S('entry'),prize=S('prize'),refund=S('refund');
+ H(`<h2>Dashboard</h2><div class="grid">${stat('Users',us.length)}${stat('Blocked',us.filter(a=>a.blocked).length)}${stat('Teams',tm.size)}${stat('Tournaments',ts.length)}${stat('Live',N('live'))}${stat('Upcoming',N('upcoming'))}${stat('Completed',N('completed'))}${stat('Entry fees',' ₹'+entry)}${stat('Deposits',' ₹'+S('deposit','approved'))}${stat('Withdrawals',' ₹'+S('withdraw','paid'))}${stat('Prizes paid',' ₹'+prize)}${stat('Revenue',' ₹'+(entry-refund-prize))}${stat('Pending deposits',P('deposit'))}${stat('Pending withdrawals',P('withdraw'))}</div>`)};
+X.users=async()=>{const s=await col('users').limit(300).get();window.U=s.docs.map(d=>({id:d.id,...d.data()}));drawUsers('')};
+window.drawUsers=q=>H(`<h2>Users</h2><input placeholder="Search name / email / mobile" value="${E(q)}" oninput="drawUsers(this.value)" onfocus="this.setSelectionRange(99,99)" autofocus><div class="card"><table><tr><th>Name</th><th>Deposit</th><th>Win</th><th>Coins</th><th></th></tr>${U.filter(u=>(u.name+u.email+u.phone).toLowerCase().includes(q.toLowerCase())).map(u=>`<tr><td>${E(u.name)}<br><span class="m">${E(u.email)} · ${E(u.phone)} · ${E(u.ign)}</span></td><td>${u.dep}</td><td>${u.win}</td><td>${u.coins}</td><td><button class="g" onclick="blk('${u.id}',${!u.blocked})">${u.blocked?'Unblock':'Block'}</button></td></tr>`).join('')}</table></div>`);
+window.blk=async(id,b)=>{await db.doc('users/'+id).update({blocked:b});log((b?'Blocked ':'Unblocked ')+id);X.users()};
+X.games=async()=>{const s=await col('games').get();H(`<h2>Games</h2><div class="card"><input id="gn" placeholder="Game name"><input id="gl" placeholder="Logo URL"><textarea id="gd" placeholder="Description"></textarea><button onclick="addG()">Add game</button></div>${s.docs.map(d=>{const x=d.data();return`<div class="card row"><b>${E(x.name)}</b><span><button class="g" onclick="db.doc('games/${d.id}').update({active:${x.active===false}}).then(show)">${x.active===false?'Enable':'Disable'}</button><button class="g" onclick="confirm('Delete?')&&db.doc('games/${d.id}').delete().then(show)">Delete</button></span></div>`}).join('')}`)};
+window.addG=async()=>{if(!g('gn').trim())return;await col('games').add({name:g('gn').trim(),logo:g('gl'),desc:g('gd'),active:true});log('Added game '+g('gn'));show()};
+X.tourn=async()=>{const[gs,ts]=await Promise.all([col('games').get(),col('tournaments').get()]);
+ const T=ts.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.time-a.time);
+ H(`<h2>Create tournament</h2><div class="card"><input id="tn" placeholder="Tournament name"><div class="two"><select id="tg">${gs.docs.map(d=>`<option>${E(d.data().name)}</option>`).join('')}</select><select id="tm"><option>Solo</option><option>Duo</option><option>Squad</option></select></div><input id="tc" placeholder="Category"><input id="ti" placeholder="Banner image URL"><textarea id="td" placeholder="Description"></textarea>
+ <div class="two"><input id="tf" type="number" placeholder="Entry fee"><input id="tp" type="number" placeholder="Prize pool"><input id="tk" type="number" placeholder="Per kill"><input id="tx" type="number" placeholder="Max players"><input id="p1" type="number" placeholder="1st prize"><input id="p2" type="number" placeholder="2nd prize"><input id="p3" type="number" placeholder="3rd prize"></div>
+ <p class="m">Registration closes</p><input id="tr" type="datetime-local"><p class="m">Match time</p><input id="tt" type="datetime-local"><textarea id="tu" placeholder="Rules"></textarea><select id="ts"><option>upcoming</option><option>draft</option></select><button onclick="addT()">Create</button></div>
+ <h2>Manage</h2>${T.map(t=>`<div class="card"><b>${E(t.name)}</b> <span class="m">${E(t.game)} · ${t.mode} · ${when(t.time)} · ${t.joined}/${t.max}</span><div class="row"><select onchange="setSt('${t.id}',this.value)">${['draft','upcoming','live','completed','cancelled'].map(s=>`<option ${s==t.status?'selected':''}>${s}</option>`).join('')}</select><button class="g" onclick="confirm('Delete?')&&db.doc('tournaments/${t.id}').delete().then(show)">Delete</button></div><div class="two"><input id="ri${t.id}" placeholder="Room ID"><input id="rp${t.id}" placeholder="Room password"></div><button onclick="setRoom('${t.id}')">Save room & notify</button></div>`).join('')}`)};
+window.addT=async()=>{const n=id=>g(id).trim(),f=id=>+g(id)||0;if(!n('tn')||!g('tt'))return alert('Name and match time required');
+ await col('tournaments').add({name:n('tn'),game:g('tg'),mode:g('tm'),category:n('tc'),img:n('ti'),desc:g('td'),fee:f('tf'),prize:f('tp'),perKill:f('tk'),p1:f('p1'),p2:f('p2'),p3:f('p3'),max:f('tx')||48,regEnd:new Date(g('tr')||g('tt')).getTime(),time:new Date(g('tt')).getTime(),rules:g('tu'),status:g('ts'),joined:0,published:false,at:Date.now()});log('Created tournament '+n('tn'));show()};
+window.setSt=async(id,s)=>{const ref=db.doc('tournaments/'+id),t=(await ref.get()).data();
+ if(s=='cancelled'&&t.status!='cancelled'){if(!confirm('Cancel and refund all entry fees?'))return show();const rs=await col(`tournaments/${id}/regs`).get(),b=db.batch();
+  rs.docs.forEach(d=>{b.update(db.doc('users/'+d.id),{dep:inc(t.fee)});b.set(col('txns').doc(),{uid:d.id,type:'refund',amount:t.fee,status:'done',note:t.name,at:Date.now()})});b.update(ref,{status:s});await b.commit()}
+ else await ref.update({status:s});log(`Tournament ${t.name} → ${s}`);show()};
+window.setRoom=async id=>{await db.doc(`tournaments/${id}/secret/room`).set({roomId:g('ri'+id),pass:g('rp'+id)});
+ await col('notes').add({to:'all',title:'Room details updated',body:'Check your tournament page for the Room ID and password.',at:Date.now()});log('Room set '+id);alert('Saved')};
+X.regs=async()=>{const ts=await col('tournaments').get();H(`<h2>Registrations</h2><select id="rg" onchange="loadRegs()"><option value="">Select tournament</option>${ts.docs.map(d=>`<option value="${d.id}">${E(d.data().name)}</option>`).join('')}</select><div id="rl"></div>`)};
+window.loadRegs=async()=>{const s=await col(`tournaments/${g('rg')}/regs`).get();$('#rl').innerHTML=`<div class="card"><table><tr><th>Player</th><th>Team</th><th>Time</th></tr>${s.docs.map(d=>{const x=d.data();return`<tr><td>${E(x.ign)} <span class="m">(${E(x.name)})</span></td><td>${E(x.team)}</td><td>${when(x.at)}</td></tr>`}).join('')}</table><p class="m">${s.size} registered</p></div>`};
+X.money=async()=>{const s=await col('txns').orderBy('at','desc').limit(80).get(),A=s.docs.map(d=>({id:d.id,...d.data()})),pend=A.filter(x=>x.status=='pending');
+ H(`<h2>Pending requests</h2>${pend.map(x=>`<div class="card"><b>${x.type} ₹${x.amount}</b><p class="m">${E(x.email)} · ${E(x.note)} · ${when(x.at)}</p><button onclick="approve('${x.id}',true)">Approve</button><button class="g" onclick="approve('${x.id}',false)">Reject</button></div>`).join('')||'<p class="m">None</p>'}
+ <h2>Adjust wallet / coins</h2><div class="card"><input id="ae" placeholder="User email"><select id="aw"><option value="dep">Deposit balance</option><option value="win">Winning balance</option><option value="coins">Coins</option></select><input id="aa" type="number" placeholder="Amount (negative to deduct)"><input id="ar" placeholder="Reason (required)"><button onclick="adjust()">Apply</button></div>
+ <h2>Recent transactions</h2><div class="card"><table>${A.map(x=>`<tr><td>${x.type}<br><span class="m">${E(x.note||'')}</span></td><td>${x.amount}</td><td>${x.status}</td><td class="m">${when(x.at)}</td></tr>`).join('')}</table></div>`)};
+window.approve=async(id,yes)=>{try{const ref=prompt(yes?'Payment reference / note':'Reason')||'';
+ const x=await db.runTransaction(async t=>{const r=db.doc('txns/'+id),s=await t.get(r),d=s.data();if(d.status!='pending')throw Error('Already processed');
+  if(yes){const u=db.doc('users/'+d.uid),us=await t.get(u);if(d.type=='deposit')t.update(u,{dep:inc(d.amount)});else{if(us.data().win<d.amount)throw Error('Insufficient winning balance');t.update(u,{win:inc(-d.amount)})}}
+  t.update(r,{status:yes?(d.type=='deposit'?'approved':'paid'):'rejected',adminNote:ref,done:Date.now()});return d});
+ log(`${yes?'Approved':'Rejected'} ${x.type} ₹${x.amount} for ${x.uid}`);
+ if(yes&&x.type=='deposit')await refReward(x.uid);
+ await col('notes').add({to:x.uid,title:`${x.type} ${yes?'approved':'rejected'}`,body:`₹${x.amount} ${x.type} request was ${yes?'processed':'rejected'}. ${ref}`,at:Date.now()});show()}catch(e){alert(e.message);show()}};
+async function refReward(uid){const rs=await db.doc('refs/'+uid).get();if(!rs.exists||rs.data().status!='pending')return;
+ const st=(await db.doc('settings/site').get()).data()||{},c=+st.refCoins||0;if(!c)return;
+ const q=await col('users').where('refCode','==',rs.data().code).limit(1).get();if(q.empty)return;const b=db.batch(),rid=q.docs[0].id;
+ b.update(db.doc('users/'+rid),{coins:inc(c)});b.set(col('txns').doc(),{uid:rid,type:'coin',amount:c,status:'done',note:'Referral reward',at:Date.now()});b.update(db.doc('refs/'+uid),{status:'rewarded'});await b.commit();log('Referral reward to '+rid)}
+window.adjust=async()=>{const r=g('ar').trim(),a=+g('aa');if(!r||!a)return alert('Amount and reason required');
+ const q=await col('users').where('email','==',g('ae').trim()).limit(1).get();if(q.empty)return alert('User not found');const id=q.docs[0].id,w=g('aw'),b=db.batch();
+ b.update(db.doc('users/'+id),{[w]:inc(a)});b.set(col('txns').doc(),{uid:id,type:w=='coins'?'coin':'adjust',wallet:w,amount:a,status:'done',note:'Admin: '+r,at:Date.now()});await b.commit();log(`Adjust ${w} ${a} for ${g('ae')} (${r})`);alert('Done');show()};
+X.results=async()=>{const ts=await col('tournaments').get();H(`<h2>Results & prizes</h2><select id="rt"><option value="">Select tournament</option>${ts.docs.filter(d=>!d.data().published&&d.data().status!='draft').map(d=>`<option value="${d.id}">${E(d.data().name)}</option>`).join('')}</select><button onclick="loadRes()">Load players</button><div id="rr"></div>`)};
+window.loadRes=async()=>{RID=g('rt');if(!RID)return;const s=await col(`tournaments/${RID}/regs`).get();RR=s.docs.map(d=>({uid:d.id,...d.data()}));
+ $('#rr').innerHTML=`<div class="card"><p class="m">Points = kills + (13 − placement). Prize = kills × per-kill + 1st/2nd/3rd prize. Publishing credits winning balance and updates the leaderboard. This cannot be undone.</p><table><tr><th>Player</th><th>Kills</th><th>Place</th></tr>${RR.map(r=>`<tr><td>${E(r.ign)}</td><td><input id="k${r.uid}" type="number"></td><td><input id="pl${r.uid}" type="number"></td></tr>`).join('')}</table><button onclick="publish()">Verify & publish</button></div>`};
+window.publish=async()=>{const t=(await db.doc('tournaments/'+RID).get()).data();if(t.published)return alert('Already published');if(!confirm('Publish results and pay prizes?'))return;
+ const b=db.batch();RR.forEach(r=>{const k=+g('k'+r.uid)||0,pl=+g('pl'+r.uid)||0,pts=k+(pl?Math.max(0,13-pl):0),prize=k*t.perKill+(pl==1?t.p1:pl==2?t.p2:pl==3?t.p3:0);
+  b.set(db.doc(`results/${RID}_${r.uid}`),{tid:RID,game:t.game,uid:r.uid,ign:r.ign,team:r.team||'',kills:k,place:pl,pts,prize,at:Date.now()});
+  if(prize>0){b.update(db.doc('users/'+r.uid),{win:inc(prize)});b.set(col('txns').doc(),{uid:r.uid,type:'prize',amount:prize,status:'done',note:t.name,at:Date.now()})}});
+ b.update(db.doc('tournaments/'+RID),{published:true,status:'completed'});await b.commit();
+ await col('notes').add({to:'all',title:'Results published',body:t.name+' results and prizes are live.',at:Date.now()});log('Published results '+t.name);alert('Published');show()};
+X.news=async()=>{const s=await col('news').orderBy('at','desc').get();H(`<h2>News</h2><div class="card"><input id="nt" placeholder="Title"><input id="ni" placeholder="Image URL"><textarea id="nb" rows=4 placeholder="Body"></textarea><button onclick="addN()">Publish</button></div>${s.docs.map(d=>`<div class="card row"><b>${E(d.data().title)}</b><button class="g" onclick="db.doc('news/${d.id}').delete().then(show)">Delete</button></div>`).join('')}`)};
+window.addN=async()=>{if(!g('nt').trim())return;await col('news').add({title:g('nt').trim(),img:g('ni'),body:g('nb'),at:Date.now()});log('News: '+g('nt'));show()};
+X.bcast=async()=>{H(`<h2>Broadcast</h2><div class="card"><input id="bt" placeholder="Title"><textarea id="bb" rows=3 placeholder="Message"></textarea><input id="be" placeholder="User email (leave empty for all players)"><button onclick="bc()">Send</button></div>`)};
+window.bc=async()=>{let to='all';if(g('be').trim()){const q=await col('users').where('email','==',g('be').trim()).limit(1).get();if(q.empty)return alert('User not found');to=q.docs[0].id}
+ await col('notes').add({to,title:g('bt'),body:g('bb'),at:Date.now()});log('Broadcast: '+g('bt'));alert('Sent');show()};
+X.tix=async()=>{const s=await col('tickets').orderBy('at','desc').limit(100).get();H(`<h2>Support tickets</h2>${s.docs.map(d=>{const t=d.data();return`<div class="card"><b>${E(t.subject)}</b> <span class="m">${E(t.cat)} · ${E(t.name)} · ${t.status}</span><p class="m">${E(t.msg)}</p><input id="tr${d.id}" placeholder="Reply" value="${E(t.reply)}"><button onclick="rep('${d.id}','resolved')">Reply & resolve</button><button class="g" onclick="rep('${d.id}','pending')">Reply (pending)</button><button class="g" onclick="rep('${d.id}','closed')">Close</button></div>`}).join('')||'<p class="m">No tickets</p>'}`)};
+window.rep=async(id,s)=>{await db.doc('tickets/'+id).update({reply:g('tr'+id),status:s});log(`Ticket ${id} → ${s}`);show()};
+X.site=async()=>{const s=(await db.doc('settings/site').get()).data()||{},F=[['name','Website name'],['banner','Hero tagline'],['upi','Payment UPI ID'],['refCoins','Referral reward (coins)'],['wa','WhatsApp link'],['tg','Telegram link'],['ig','Instagram link'],['yt','YouTube link'],['dc','Discord link'],['fb','Facebook link']];
+ H(`<h2>Settings</h2><div class="card">${F.map(([k,l])=>`<label class="m">${l}</label><input id="s_${k}" value="${E(s[k])}">`).join('')}<label><input type="checkbox" id="s_maint" ${s.maint?'checked':''} style="width:auto"> Maintenance mode</label><br><button onclick="saveS()">Save</button></div>`)};
+window.saveS=async()=>{const o={maint:$('#s_maint').checked};['name','banner','upi','wa','tg','ig','yt','dc','fb'].forEach(k=>o[k]=g('s_'+k));o.refCoins=+g('s_refCoins')||0;await db.doc('settings/site').set(o,{merge:true});log('Settings saved');alert('Saved')};
+X.roles=async()=>{const s=await col('admins').get();H(`<h2>Admin roles</h2><div class="card"><input id="au" placeholder="User UID (Authentication → Users)"><select id="ar2">${Object.keys(PERM).map(r=>`<option>${r}</option>`).join('')}</select><button onclick="addA()">Add / update admin</button><p class="m">super = everything · tour = tournaments · fin = payments · sup = support · content = news & settings</p></div>${s.docs.map(d=>`<div class="card row"><span>${d.id}<br><span class="m">${d.data().role}</span></span><button class="g" onclick="db.doc('admins/${d.id}').delete().then(show)">Remove</button></div>`).join('')}`)};
+window.addA=async()=>{await db.doc('admins/'+g('au').trim()).set({role:g('ar2')});log('Admin role '+g('ar2')+' → '+g('au'));show()};
+X.logs=async()=>{const s=await col('logs').orderBy('at','desc').limit(150).get();H(`<h2>Activity log</h2><div class="card"><table>${s.docs.map(d=>{const x=d.data();return`<tr><td>${E(x.a)}<br><span class="m">${E(x.by)}</span></td><td class="m">${when(x.at)}</td></tr>`}).join('')}</table></div>`)};
+</script></body></html>
